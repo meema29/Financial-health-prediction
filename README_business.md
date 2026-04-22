@@ -125,35 +125,5 @@ Top predictors:
 
 ---
 
-## 📂 Repository Structure
-```
-├── code.Rmd
-├── report.pdf
-├── README.md
-```
-
----
-
-## ▶️ How to Run
-```bash
-git clone https://github.com/your-username/your-repo.git
-```
-
-```r
-install.packages(c("tidymodels","dplyr","ggplot2"))
-```
-
-```r
-rmarkdown::render("code.Rmd")
-```
-
----
-
-## 👤 Author
-Amine Ahmed  
-ENSSEA – Data / Actuarial  
-
----
-
 ## ⭐ Final Note
 This project demonstrates how machine learning can support **financial risk assessment and business sustainability analysis** in emerging economies.
