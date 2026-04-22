@@ -1,0 +1,1801 @@
+---
+title: "R Notebook"
+output: html_notebook
+---
+```{r}
+library(tidyverse)
+library(tidymodels)
+library(ggplot2)
+```
+
+Q1. Read the file “fin_health.csv” and inspect the dataset.
+```{r}
+data <- read.csv("C:\\Users\\admin\\Downloads\\fin_health.csv")
+data
+```
+
+Q2. perform some descriptive analysis on the different variables of the dataset and study their relationship to the target variable
+```{r}
+data %>%
+  summarise(
+    across(where(is.numeric), 
+           list(
+             mean = ~mean(., na.rm = TRUE),
+             sd = ~sd(., na.rm = TRUE),
+             min = ~min(., na.rm = TRUE),
+             max = ~max(., na.rm = TRUE),
+             median = ~median(., na.rm = TRUE),
+             n = ~sum(!is.na(.)),
+             missing = ~sum(is.na(.))
+           )
+    )
+  )
+```
+```{r}
+data$ID<- data %>% distinct(ID)
+```
+
+```{r}
+data %>%
+  group_by(ID) %>%
+  filter(n() > 1) %>%
+  ungroup()
+```
+```{r}
+data
+```
+
+```{r, fig.width=18}
+data %>%
+  select(where(is.numeric)) %>% 
+  pivot_longer(cols = everything()) %>% 
+  drop_na() %>% 
+  ggplot(aes(x = value, fill = name)) +
+  geom_histogram(col = "black") +
+  theme_classic() +
+  facet_wrap(~ name, scales = "free")+
+  labs(title = "Distributions")
+```
+
+```{r,fig.width=18}
+data %>%
+  select(where(is.character)) %>% 
+  select(country,owner_sex) %>% 
+  pivot_longer(cols = everything()) %>% 
+  drop_na() %>% 
+  ggplot(aes(x = value, fill = name)) +
+  geom_bar(col = "black") +
+  theme_classic() +
+  facet_wrap(~ name, scales = "free")+
+  labs(title = "Demographics plots")
+```
+
+```{r,fig.width=18}
+data %>%
+  select(where(is.character)) %>% 
+  select(has_mobile_money,
+    has_cellphone,
+    has_credit_card,
+    has_debit_card,
+    has_internet_banking,
+    has_loan_account,
+    keeps_financial_records,
+    offers_credit_to_customers,
+    uses_friends_family_savings,
+    uses_informal_lender,
+    problem_sourcing_money
+    ) %>% 
+  pivot_longer(cols = everything()) %>% 
+  drop_na() %>% 
+  ggplot(aes(x = value, fill = name)) +
+  geom_bar(col = "black") +
+  theme_classic() +
+  facet_wrap(~ name, scales = "free") +
+  coord_flip()+
+  labs(title = "Financial practices plots")
+```
+
+
+```{r,fig.width=18}
+data %>%
+  select(where(is.character)) %>% 
+  select(
+    attitude_stable_business_environment,
+attitude_worried_shutdown,
+attitude_satisfied_with_achievement,
+attitude_more_successful_next_year,
+motivation_make_more_money
+  ) %>% 
+  pivot_longer(cols = everything()) %>% 
+  drop_na() %>% 
+  ggplot(aes(x = value, fill = name)) +
+  geom_bar(col = "black") +
+  theme_classic() +
+  facet_wrap(~ name, scales = "free") +
+  coord_flip()+
+  labs(title = "Attitudes plots")
+```
+
+```{r,fig.width=18}
+data %>%
+  select(where(is.character)) %>% 
+  select(has_insurance,
+motor_vehicle_insurance,
+medical_insurance,
+funeral_insurance,
+perception_insurance_doesnt_cover_losses,
+perception_cannot_afford_insurance,
+perception_insurance_companies_dont_insure_businesses_like_yours,
+perception_insurance_important
+    ) %>% 
+  pivot_longer(cols = everything()) %>% 
+  drop_na() %>% 
+  ggplot(aes(x = value, fill = name)) +
+  geom_bar(col = "black") +
+  theme_classic() +
+  facet_wrap(~ name, scales = "free") +
+  coord_flip()+
+  labs(title = "Insurance plots")
+```
+
+```{r}
+data %>% 
+  count(Target) %>% 
+  mutate(prop = n/sum(n)) %>%
+  ggplot(aes(x = Target, y = n, fill = Target)) +
+  geom_col() +
+  theme_classic()+ 
+  labs(title = "Target Distribution",subtitle = "Is data imbalanced?")+ ylab("Count")+ xlab("Classes")
+```
+```{r}
+ggplot(data, aes(x = owner_age, fill = Target)) +
+  geom_density(alpha = 0.5) +
+  theme_classic()+
+  labs(title = "Age Distribution by Financial Health")
+```
+
+```{r}
+data %>%
+  mutate(business_age_years = as.numeric(business_age_years)) %>%
+  ggplot(aes(x = business_age_years, y = Target, color = Target)) +
+  geom_jitter(alpha = 0.5) +
+  theme_classic() +
+  labs(title = " Financial Health by Business Age")
+```
+
+```{r,fig.width=18}
+data %>%
+  mutate(
+    business_lifecycle = case_when(
+      business_age_years < 15 ~ "Startup",
+      business_age_years >= 15 & business_age_years < 30 ~ "Growth",
+      business_age_years >= 30 & business_age_years < 45 ~ "Stability",
+      business_age_years >= 45 ~ "Stability"
+    ),
+    
+    lifecycle_success = case_when(
+      business_lifecycle == "Startup" & Target == "High" ~ "Startup Successful",
+      business_lifecycle == "Startup" & Target == "Low" ~ "Startup Failed",
+      business_lifecycle == "Croissance" & Target == "High" ~ "Growth Successful",
+      business_lifecycle == "Croissance" & Target == "Low" ~ "Growth Failed",
+      TRUE ~ "Others"
+    )
+  ) %>%
+  filter(!is.na(business_lifecycle)) %>%
+  ggplot(aes(x = business_lifecycle, fill = Target)) +
+  geom_bar(position = "fill") +
+  facet_wrap(~ owner_sex) +
+  theme_classic()+ 
+  coord_flip()+
+  labs(title = "Business Life Cycle by Gender and Vitality",
+       y = "Proportion", x = "Life cycle level")
+```
+```{r}
+ggplot(data, aes(x = attitude_more_successful_next_year, fill = Target)) +
+  geom_bar(position = "fill") +
+  labs(
+    title = "Financial Health by Future Success Attitude",
+    subtitle = "Proportion of Target categories for each attitude level",
+    x = "Believes business will be more successful next year",
+    y = "Proportion"
+  ) +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+data <- data %>%
+  mutate(
+    resilience_positives = rowSums(
+      select(., 
+        attitude_stable_business_environment,
+        attitude_more_successful_next_year,
+        perception_insurance_important,
+        keeps_financial_records
+      ) == "Yes",
+      na.rm = TRUE
+    ),
+    
+    resilience_negatives = rowSums(
+      select(.,
+        attitude_worried_shutdown,
+        current_problem_cash_flow,
+        perception_cannot_afford_insurance,
+        problem_sourcing_money
+      ) == "Yes",
+      na.rm = TRUE
+    ),
+    
+    resilience_score = resilience_positives - resilience_negatives
+  )
+
+data %>%
+  group_by(country, Target) %>%
+  summarise(
+    mean_resilience = mean(resilience_score, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  ) %>%
+  ggplot(aes(x = country, y = mean_resilience, fill = Target)) +
+  geom_col(position = "dodge") +
+  theme_classic()+
+  labs(title = " Financial health by Resilience score",
+       y = "Mean Resilience score", x = "Country")
+```
+```{r}
+data %>%
+  mutate(
+    financement_mix = case_when(
+      has_loan_account == "Have now" & uses_informal_lender == "Yes" ~ "Mix Formal-Informal",
+      has_loan_account == "Have now" ~ "Formal Only",
+      uses_informal_lender == "Have now" ~ "Informal Only",
+      uses_friends_family_savings == "Have now" ~ "Family/Friends",
+      TRUE ~ "No extern finacement"
+    )
+  ) %>%
+  group_by(financement_mix, Target) %>%
+  summarise(count = n(), .groups = "drop") %>%
+  group_by(financement_mix) %>%
+  mutate(prop = count/sum(count)) %>%
+  ggplot(aes(x = financement_mix, y = prop, fill = Target)) +
+  geom_col(position = "dodge") +
+  coord_flip() +
+  theme_classic()+
+  labs(title = "Financial Health by Financement mix ",
+       y = "Proportion", x = "Financement type")
+```
+```{r}
+data %>%
+  group_by(offers_credit_to_customers, Target) %>%
+  summarise(
+    avg_business_age = mean(business_age_years, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  ggplot(aes(x = offers_credit_to_customers, y = avg_business_age, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  labs(
+    title = "Average Business Age by Credit Offering and Target",
+    x = "Offers Credit to Customers",
+    y = "Average Business Age (Years)",
+    fill = "Target"
+  ) +
+  theme_classic()
+```
+
+```{r,fig.width=18}
+heritage_analysis <- data %>%
+  mutate(
+    owner_age_at_start = owner_age - business_age_years,
+    heritage_category = case_when(
+      owner_age_at_start < 18 ~ "Started as Youth (<18)",
+      owner_age_at_start < 30 ~ "Started as Young Adult (18-29)",
+      owner_age_at_start < 40 ~ "Started in Prime (30-39)",
+      owner_age_at_start >= 40 ~ "Started Later in Life (40+)",
+      TRUE ~ NA_character_
+    ),
+    business_generation = case_when(
+      business_age_years > 20 ~ "Established (>20 years)",
+      business_age_years > 10 ~ "Mature (11-20 years)",
+      business_age_years > 5 ~ "Growing (6-10 years)",
+      business_age_years <= 5 ~ "New (0-5 years)",
+      TRUE ~ NA_character_
+    ),
+    business_generation = factor(business_generation, 
+                                levels = c("New (0-5 years)", "Growing (6-10 years)", 
+                                           "Mature (11-20 years)", "Established (>20 years)")),
+    business_to_owner_ratio = business_age_years / owner_age
+  ) %>%
+  filter(!is.na(owner_age) & !is.na(business_age_years))
+
+plot <- heritage_analysis %>%
+  ggplot(aes(x = owner_age_at_start)) +
+  geom_histogram(bins = 30, fill = "steelblue", alpha = 0.7) +
+  geom_vline(xintercept = mean(heritage_analysis$owner_age_at_start, na.rm = TRUE), 
+             color = "red", linetype = "dashed", size = 1) +
+  labs(
+    title = "Distribution of Age When Starting Business",
+    subtitle = paste("Average age when starting:", round(mean(heritage_analysis$owner_age_at_start, na.rm = TRUE), 1), "years"),
+    x = "Owner Age When Starting Business",
+    y = "Count"
+  ) +
+  theme_minimal()
+print(plot)
+
+plot2 <- heritage_analysis %>%
+  filter(!is.na(heritage_category) & !is.na(Target)) %>%
+  count(Target, heritage_category) %>%
+  group_by(Target) %>%
+  mutate(percentage = n / sum(n) * 100) %>%
+  ggplot(aes(x = heritage_category, y = percentage, fill = Target)) +
+  geom_bar(stat = "identity", position = "dodge") +
+  labs(
+    title = "Target Distribution by Age When Business Was Started",
+    subtitle = "Does heritage has any relation to Target?",
+    x = "Owner Age When Starting Business",
+    y = "Percentage (%)"
+  ) +
+  theme_classic()
+print(plot2)
+
+```
+
+```{r}
+data <- data %>%
+  mutate(
+    digital_finance_score = rowSums(
+      select(., 
+        has_mobile_money,
+        has_internet_banking,
+        has_debit_card,
+        has_credit_card
+      ) == "Have now",
+      na.rm = TRUE
+    ),
+    
+    digital_finance_category = case_when(
+      digital_finance_score >= 3 ~ "Very digital",
+      digital_finance_score < 3 & digital_finance_score >= 1 ~ "Medium",
+      digital_finance_score == 0 ~ "Non Digital",
+      TRUE ~ NA_character_  
+    )
+  )
+
+data %>%
+  group_by(digital_finance_category, Target) %>%
+  summarise(
+    mean_turnover = mean(business_turnover, na.rm = TRUE),
+    n = n(),
+    .groups = "drop"
+  ) %>%
+  ggplot(aes(x = digital_finance_category, y = mean_turnover, fill = Target)) +
+  geom_col(position = "dodge") +
+  theme_classic()+
+  labs(title = "Turnover by Digital category",
+       y = "Mean turnover", x = "Digital category")
+```
+
+```{r}
+data %>%
+  count(has_insurance, Target) %>%
+  ggplot(aes(x = has_insurance, y = n, fill = Target)) +
+  geom_col(position = "fill") +
+  theme_classic()+
+  labs(title = "Insurance Coverage by Financial Health",
+       y = "Proportion")
+```
+```{r}
+insurance_vars <- c(
+  "motor_vehicle_insurance",
+  "medical_insurance",
+  "funeral_insurance"
+)
+
+insurance_long <- data %>%
+  select(all_of(insurance_vars), Target) %>%
+  pivot_longer(
+    cols = all_of(insurance_vars),
+    names_to = "insurance_type",
+    values_to = "status"
+  ) %>%
+  mutate(
+    status_simple = ifelse(status == "Have now", "Have now", "Not covered ")
+  ) %>%
+  drop_na()
+
+ggplot(insurance_long, aes(x = insurance_type, fill = status_simple)) +
+  geom_bar(position = "dodge") +
+  facet_wrap(~ Target, scales = "free_y") +
+  labs(
+    title = "Insurance Status by Target Group",
+    x = "Insurance Type",
+    y = "Count",
+    fill = "Insurance Status"
+  ) +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+library(reshape2)
+
+numeric_data <- data[, sapply(data, is.numeric)]
+cor_matrix <- cor(numeric_data, use = "complete.obs")
+cor_melted <- melt(cor_matrix)
+
+ggplot(cor_melted, aes(Var1, Var2, fill = value)) +
+  geom_tile() +
+  scale_fill_gradient2(low = "blue", mid = "white", high = "red", 
+                      midpoint = 0, limits = c(-1, 1)) +
+  labs(title = "Correlation Matrix Heatmap",
+       x = "", y = "", fill = "Correlation") +
+  theme_classic() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+Q3. split the data (20% for test) use a seed of 2026 (i.e., run the code below before using the function that splits the data)
+```{r}
+set.seed(2026)
+data_split <- data %>% initial_split(prop = 0.8, strata = Target)
+train <- data_split %>% training()
+test <- data_split %>% testing()
+```
+
+Q4. Propose any recipe and justify the use of every step function
+```{r}
+train <- train %>%
+  mutate(Target = as.factor(Target))
+
+test <- test %>%
+  mutate(Target = as.factor(Target))
+```
+
+```{r}
+boost_recipe <- recipe(Target ~ ., data = train) %>%
+  step_mutate(
+    attitude_stable_business_environment = case_when(
+      attitude_stable_business_environment %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_stable_business_environment %in% c("Yes", "No", "Don't know") ~ attitude_stable_business_environment,
+      TRUE ~ NA_character_
+    ),
+    
+    compliance_income_tax = case_when(
+      compliance_income_tax %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      compliance_income_tax %in% c("Yes", "No", "Don't know") ~ compliance_income_tax,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_doesnt_cover_losses = case_when(
+      perception_insurance_doesnt_cover_losses %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_doesnt_cover_losses %in% c("Yes", "No", "Don't know") ~ perception_insurance_doesnt_cover_losses,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_cannot_afford_insurance = case_when(
+      perception_cannot_afford_insurance %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_cannot_afford_insurance %in% c("Yes", "No", "Don't know") ~ perception_cannot_afford_insurance,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_companies_dont_insure_businesses_like_yours = case_when(
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Yes", "No", "Don't know") ~ perception_insurance_companies_dont_insure_businesses_like_yours,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_important = case_when(
+      perception_insurance_important %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_important %in% c("Yes", "No", "Don't know") ~ perception_insurance_important,
+      TRUE ~ NA_character_
+    ),
+    
+    covid_essential_service = case_when(
+      covid_essential_service %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      covid_essential_service %in% c("Yes", "No", "Don't know") ~ covid_essential_service,
+      TRUE ~ NA_character_
+    ),
+    
+    attitude_more_successful_next_year = case_when(
+      attitude_more_successful_next_year %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_more_successful_next_year %in% c("Yes", "No", "Don't know") ~ attitude_more_successful_next_year,
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    has_debit_card = case_when(
+      has_debit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_debit_card,
+      has_debit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_internet_banking = case_when(
+      has_internet_banking %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_internet_banking,
+      has_internet_banking %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_credit_card = case_when(
+      has_credit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_credit_card,
+      has_credit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_loan_account = case_when(
+      has_loan_account %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_loan_account,
+      has_loan_account %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_mobile_money = case_when(
+      has_mobile_money %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_mobile_money,
+      has_mobile_money %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_informal_lender = case_when(
+      uses_informal_lender %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_informal_lender,
+      uses_informal_lender %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_friends_family_savings = case_when(
+      uses_friends_family_savings %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_friends_family_savings,
+      uses_friends_family_savings %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    medical_insurance = case_when(
+      medical_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ medical_insurance,
+      medical_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    funeral_insurance = case_when(
+      funeral_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ funeral_insurance,
+      funeral_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    keeps_financial_records = case_when(
+      keeps_financial_records == "Yes, sometimes" ~ "Sometimes",
+      keeps_financial_records == "Yes" ~ "Always",
+      keeps_financial_records == "No" ~ "Never",
+      keeps_financial_records == "Yes, always" ~ "Always",   
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    offers_credit_to_customers = case_when(
+      offers_credit_to_customers == "Yes, sometimes" ~ "Sometimes",
+      offers_credit_to_customers == "Yes" ~ "Always",
+      offers_credit_to_customers == "No" ~ "Never",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    financial_cushion_ratio = case_when(
+      business_expenses > 0 ~ personal_income / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    business_efficiency = case_when(
+      business_expenses > 0 & business_turnover > 0 ~ 
+        (business_turnover - business_expenses) / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    total_experience_months = (business_age_years * 12) + business_age_months
+  ) %>%
+  
+  update_role(ID, new_role = "ID") %>%
+  
+  step_string2factor(all_nominal(), -all_outcomes()) %>%
+  
+  step_impute_median(all_numeric_predictors()) %>%
+  step_impute_mode(all_nominal_predictors()) %>%
+  
+  step_mutate(#resilience and financement features
+    Resilient = as.numeric(attitude_stable_business_environment == "Yes") +
+      as.numeric(attitude_more_successful_next_year == "Yes") +
+      as.numeric(perception_insurance_important == "Yes") +
+      as.numeric(keeps_financial_records %in% c("Always", "Sometimes")) -
+      as.numeric(attitude_worried_shutdown == "Yes") -
+      as.numeric(current_problem_cash_flow == "Yes") -
+      as.numeric(perception_cannot_afford_insurance == "Yes") -
+      as.numeric(problem_sourcing_money == "Yes"),
+    
+    Financement_type = case_when(
+      has_loan_account == "Have now" & uses_informal_lender == "Have now" ~ "Mix Formal-Informal",
+      has_loan_account == "Have now" ~ "Formal Only",
+      uses_informal_lender == "Have now" ~ "Informal Only",
+      uses_friends_family_savings == "Have now" ~ "Family/Friends",
+      TRUE ~ "No extern financement"
+    ),
+    
+    risk_exposure = as.numeric(future_risk_theft_stock == "Yes") +
+      as.numeric(current_problem_cash_flow == "Yes") +
+      as.numeric(problem_sourcing_money == "Yes") +
+      as.numeric(attitude_worried_shutdown == "Yes")
+  ) %>%
+  
+  step_string2factor(Financement_type) %>%
+  
+  step_rm(#high-missingness variable
+    current_problem_cash_flow,  #Over 50% NAs
+    personal_income,
+    business_expenses,
+    
+    business_turnover,
+    
+    business_age_years,
+    business_age_months,
+    
+    attitude_stable_business_environment,
+    attitude_more_successful_next_year,
+    perception_insurance_important,
+    keeps_financial_records,
+    attitude_worried_shutdown,
+    current_problem_cash_flow,
+    perception_cannot_afford_insurance,
+    problem_sourcing_money,
+    
+    has_loan_account,
+    uses_informal_lender,
+    uses_friends_family_savings,
+    
+    future_risk_theft_stock
+    )
+```
+
+```{r}
+data <- data %>%
+  mutate(Target = as.character(Target))
+knn_recipe <- train %>% recipe(Target ~ .) %>%
+  update_role(ID, new_role = "id") %>% 
+  step_mutate(
+    attitude_stable_business_environment = case_when(
+      attitude_stable_business_environment %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_stable_business_environment %in% c("Yes", "No", "Don't know") ~ attitude_stable_business_environment,
+      TRUE ~ NA_character_
+    ),
+    
+    compliance_income_tax = case_when(
+      compliance_income_tax %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      compliance_income_tax %in% c("Yes", "No", "Don't know") ~ compliance_income_tax,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_doesnt_cover_losses = case_when(
+      perception_insurance_doesnt_cover_losses %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_doesnt_cover_losses %in% c("Yes", "No", "Don't know") ~ perception_insurance_doesnt_cover_losses,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_cannot_afford_insurance = case_when(
+      perception_cannot_afford_insurance %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_cannot_afford_insurance %in% c("Yes", "No", "Don't know") ~ perception_cannot_afford_insurance,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_companies_dont_insure_businesses_like_yours = case_when(
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Yes", "No", "Don't know") ~ perception_insurance_companies_dont_insure_businesses_like_yours,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_important = case_when(
+      perception_insurance_important %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_important %in% c("Yes", "No", "Don't know") ~ perception_insurance_important,
+      TRUE ~ NA_character_
+    ),
+    
+    covid_essential_service = case_when(
+      covid_essential_service %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      covid_essential_service %in% c("Yes", "No", "Don't know") ~ covid_essential_service,
+      TRUE ~ NA_character_
+    ),
+    
+    attitude_more_successful_next_year = case_when(
+      attitude_more_successful_next_year %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_more_successful_next_year %in% c("Yes", "No", "Don't know") ~ attitude_more_successful_next_year,
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    has_debit_card = case_when(
+      has_debit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_debit_card,
+      has_debit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_internet_banking = case_when(
+      has_internet_banking %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_internet_banking,
+      has_internet_banking %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_credit_card = case_when(
+      has_credit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_credit_card,
+      has_credit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_loan_account = case_when(
+      has_loan_account %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_loan_account,
+      has_loan_account %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_mobile_money = case_when(
+      has_mobile_money %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_mobile_money,
+      has_mobile_money %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_informal_lender = case_when(
+      uses_informal_lender %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_informal_lender,
+      uses_informal_lender %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_friends_family_savings = case_when(
+      uses_friends_family_savings %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_friends_family_savings,
+      uses_friends_family_savings %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    medical_insurance = case_when(
+      medical_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ medical_insurance,
+      medical_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    funeral_insurance = case_when(
+      funeral_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ funeral_insurance,
+      funeral_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    keeps_financial_records = case_when(
+      keeps_financial_records == "Yes, sometimes" ~ "Sometimes",
+      keeps_financial_records == "Yes" ~ "Always",
+      keeps_financial_records == "No" ~ "Never",
+      keeps_financial_records == "Yes, always" ~ "Always",   
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    offers_credit_to_customers = case_when(
+      offers_credit_to_customers == "Yes, sometimes" ~ "Sometimes",
+      offers_credit_to_customers == "Yes" ~ "Always",
+      offers_credit_to_customers == "No" ~ "Never",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    financial_cushion_ratio = case_when(
+      business_expenses > 0 ~ personal_income / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    business_efficiency = case_when(
+      business_expenses > 0 & business_turnover > 0 ~ 
+        (business_turnover - business_expenses) / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    total_experience_months = (business_age_years * 12) + business_age_months
+  ) %>%
+  step_mutate(#resilience and financement features
+    Resilient = as.numeric(attitude_stable_business_environment == "Yes") +
+      as.numeric(attitude_more_successful_next_year == "Yes") +
+      as.numeric(perception_insurance_important == "Yes") +
+      as.numeric(keeps_financial_records %in% c("Always", "Sometimes")) -
+      as.numeric(attitude_worried_shutdown == "Yes") -
+      as.numeric(current_problem_cash_flow == "Yes") -
+      as.numeric(perception_cannot_afford_insurance == "Yes") -
+      as.numeric(problem_sourcing_money == "Yes"),
+    
+    Financement_type = case_when(
+      has_loan_account == "Have now" & uses_informal_lender == "Have now" ~ "Mix Formal-Informal",
+      has_loan_account == "Have now" ~ "Formal Only",
+      uses_informal_lender == "Have now" ~ "Informal Only",
+      uses_friends_family_savings == "Have now" ~ "Family/Friends",
+      TRUE ~ "No extern financement"
+    ),
+    
+    risk_exposure = as.numeric(future_risk_theft_stock == "Yes") +
+      as.numeric(current_problem_cash_flow == "Yes") +
+      as.numeric(problem_sourcing_money == "Yes") +
+      as.numeric(attitude_worried_shutdown == "Yes")
+  ) %>%
+  step_rm(
+    personal_income,
+    business_expenses,
+    
+    business_turnover,
+    
+    business_age_years,
+    business_age_months,
+    
+    attitude_stable_business_environment,
+    attitude_more_successful_next_year,
+    perception_insurance_important,
+    keeps_financial_records,
+    attitude_worried_shutdown,
+    perception_cannot_afford_insurance,
+    problem_sourcing_money,
+    
+    has_mobile_money,
+    has_internet_banking,
+    has_debit_card,
+    has_credit_card,
+    
+    future_risk_theft_stock,
+    
+    current_problem_cash_flow) %>%
+  
+  step_impute_median(all_numeric_predictors()) %>%
+  step_impute_mode(all_nominal_predictors()) %>%
+  
+  step_mutate_at(all_nominal_predictors(), 
+                 fn = ~fct_explicit_na(., na_level = "Unknown")) %>%
+  
+  step_normalize(all_numeric_predictors()) %>%
+  
+  step_dummy(all_nominal_predictors(), one_hot = FALSE) %>%
+  
+  step_zv(all_predictors()) %>%
+  
+  step_corr(all_numeric_predictors(), threshold = 0.9)
+```
+# Recipe pipeline: Clean values variables(standardize all values cuz there is some redundant values), # Set ID role,  # Create new features: financial ratio,business efficiency,#Remove some variables:high missigness>50%, the onse used to create the features engineered to avoid data leakage, # Handle missing values - impute with median for numeric, mode for categorical, FOR KNN ONLY: #Normalize,#Encode variables # Remove zero-variance predictors,  # Remove highly correlated predictors
+
+
+
+
+
+
+
+Q6. Justify the choice of hyperparameters for each model proposed.
+```{r}
+rf_model <- rand_forest() %>%
+  set_engine("ranger", importance = "impurity") %>%
+  set_mode("classification")
+
+workflow <- workflow() %>%
+  add_recipe(boost_recipe) %>%
+  add_model(rf_model)
+
+fit_result <- workflow %>%
+  fit(data = train)
+```
+
+```{r}
+xgboost_model <- boost_tree() %>%
+  set_engine("xgboost") %>%
+  set_mode("classification")
+
+xgb_workflow <- workflow() %>%
+  add_recipe(boost_recipe) %>%
+  add_model(xgboost_model)
+
+xgb_fit <- workflow %>%
+  fit(data = train)
+```
+
+```{r}
+library(bonsai)
+library(lightgbm)
+lgbm_model <- boost_tree() %>%
+  set_engine("lightgbm") %>%
+  set_mode("classification")
+
+lgbm_workflow <- workflow() %>%
+  add_recipe(boost_recipe) %>%
+  add_model(lgbm_model)
+
+lgbm_fit <- workflow %>%
+  fit(data = train)
+```
+
+```{r}
+dt_model <- decision_tree(
+  cost_complexity = 0.01,
+  tree_depth = 5,
+  min_n = 20
+) %>%
+  set_engine("rpart") %>%
+  set_mode("classification")
+
+dt_workflow <- workflow() %>% 
+  add_recipe(boost_recipe) %>% 
+  add_model(dt_model)
+
+dt_fit <- dt_workflow %>%
+  fit(data = train)
+final_model <- extract_fit_engine(dt_fit)
+```
+#cost_complexity = 0.01: Controls tree growth to prevent overfitting,tree_depth = 5: Limits complexity while capturing key splits,min_n = 20: Ensures sufficient samples per leaf
+```{r}
+knn_model <- nearest_neighbor(
+  neighbors = 5
+) %>%
+  set_engine("kknn") %>%
+  set_mode("classification")
+
+knn_wf <- workflow() %>%
+  add_recipe(knn_recipe) %>%
+  add_model(knn_model) 
+
+knn_fit <- knn_wf %>% fit(data = train)
+```
+#neighbors = 5 which balances the bias-variance trade-off: small enough to capture local patterns large enough to reduce noise
+Q7. Inspect the results of the model on testing set? what are the metric you used ? justify !
+```{r}
+rf_predictions <- fit_result %>%
+  predict(new_data = test) %>%
+  bind_cols(
+    predict(fit_result, new_data = test, type = "prob"),
+    test %>% select(Target, ID)
+  )
+
+accuracy_metric <- rf_predictions %>%
+  accuracy(truth = Target, estimate = .pred_class)
+
+roc_auc_metric <- rf_predictions %>%
+  roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium)
+print(accuracy_metric)
+print(roc_auc_metric)
+```
+
+```{r}
+xgb_predictions <- xgb_fit %>%
+  predict(new_data = test) %>%
+  bind_cols(
+    predict(xgb_fit, new_data = test, type = "prob"),
+    test %>% select(Target, ID)
+  )
+
+accuracy_metric <- xgb_predictions %>%
+  accuracy(truth = Target, estimate = .pred_class)
+
+roc_auc_metric <- xgb_predictions %>%
+  roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium)
+print(accuracy_metric)
+print(roc_auc_metric)
+```
+
+```{r}
+lgbm_predictions <- lgbm_fit %>%
+  predict(new_data = test) %>%
+  bind_cols(
+    predict(lgbm_fit, new_data = test, type = "prob"),
+    test %>% select(Target, ID)
+  )
+
+accuracy_metric <- lgbm_predictions %>%
+  accuracy(truth = Target, estimate = .pred_class)
+
+roc_auc_metric <- lgbm_predictions %>%
+  roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium)
+
+print(accuracy_metric)
+print(roc_auc_metric)
+```
+```{r}
+dt_predictions <- dt_fit %>%
+  predict(new_data = test, type = "class") %>%
+  bind_cols(
+    dt_fit %>%
+      predict(new_data = test, type = "prob"),
+    test %>% select(Target)
+  )
+
+conf_matrix <- dt_predictions %>%
+  conf_mat(truth = Target, estimate = .pred_class)
+print(conf_matrix)
+
+metrics <- metric_set(accuracy, sens, spec, precision, recall, f_meas)
+performance <- dt_predictions %>%
+  metrics(truth = Target, 
+          estimate = .pred_class)  
+print(performance)
+```
+```{r}
+knn_predictions <- knn_fit %>%
+  predict(new_data = test) %>%
+  bind_cols(
+    predict(lgbm_fit, new_data = test, type = "prob"),
+    test %>% select(Target, ID)
+  )
+
+accuracy_metric <- knn_predictions %>%
+  accuracy(truth = Target, estimate = .pred_class)
+
+roc_auc_metric <- knn_predictions %>%
+  roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium)
+
+print(accuracy_metric)
+print(roc_auc_metric)
+```
+#For multi-class classification with potential class imbalance, Accuracy: Overall correctness, ROC-AUC: Evaluates model’s ability to distinguish between classes, robust to imbalance 
+
+Q8. plot the ROC curve ? what is the value of the AUC ?
+```{r}
+model_list <- list(
+  "Random Forest" = rf_predictions,
+  "XGBoost" = xgb_predictions,
+  "LightGBM" = lgbm_predictions,
+  "Decision Tree" = dt_predictions,
+  "KNN" = knn_predictions
+)
+
+auc_values <- sapply(names(model_list), function(name) {
+  roc_auc(model_list[[name]], truth = Target, .pred_High, .pred_Low, .pred_Medium)$.estimate
+})
+
+print(auc_values)
+
+roc_data_list <- lapply(names(model_list), function(name) {
+  roc_curve(model_list[[name]], truth = Target, .pred_High, .pred_Low, .pred_Medium) %>%
+    mutate(Model = name, AUC = round(auc_values[name], 3))
+})
+
+roc_data <- bind_rows(roc_data_list)
+
+ggplot(roc_data, aes(x = 1 - specificity, y = sensitivity, color = Model)) +
+  geom_line(linewidth = 1) +
+  geom_abline(intercept = 0, slope = 1, linetype = "dashed", color = "gray") +
+  labs(
+    title = "ROC Curves Comparison",
+    x = "1 - Specificity",
+    y = "Sensitivity",
+    color = "Model"
+  ) +
+  theme_classic()
+
+```
+
+Q9. Rank the model proposed from best to worst. Use any ploting tool to precise the difference between these models.
+```{r,fig.width=18}
+rf_metrics <- tibble(
+  accuracy = rf_predictions %>% accuracy(truth = Target, estimate = .pred_class) %>% pull(.estimate),
+  roc_auc = rf_predictions %>% roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium) %>% pull(.estimate),
+  model = 'RandomForest'
+)
+
+xgb_metrics <- tibble(
+  accuracy = xgb_predictions %>% accuracy(truth = Target, estimate = .pred_class) %>% pull(.estimate),
+  roc_auc = xgb_predictions %>% roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium) %>% pull(.estimate),
+  model = 'XGBoost'
+)
+
+lgbm_metrics <- tibble(
+  accuracy = lgbm_predictions %>% accuracy(truth = Target, estimate = .pred_class) %>% pull(.estimate),
+  roc_auc = lgbm_predictions %>% roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium) %>% pull(.estimate),
+  model = 'LightGBM'
+)
+
+dt_metrics <- tibble(
+  accuracy = dt_predictions %>% accuracy(truth = Target, estimate = .pred_class) %>% pull(.estimate),
+  roc_auc = NA_real_,  
+  model = 'DecisionTree'
+)
+
+knn_metrics <- tibble(
+  accuracy = knn_predictions %>% accuracy(truth = Target, estimate = .pred_class) %>% pull(.estimate),
+  roc_auc = knn_predictions %>% roc_auc(truth = Target, .pred_High, .pred_Low, .pred_Medium) %>% pull(.estimate),
+  model = 'KNN'
+)
+
+all_metrics <- bind_rows(rf_metrics, xgb_metrics, lgbm_metrics, dt_metrics, knn_metrics) %>%
+  pivot_longer(cols = c(accuracy, roc_auc), 
+               names_to = ".metric", 
+               values_to = ".estimate")
+
+all_metrics %>%
+  filter(!is.na(.estimate)) %>%
+  ggplot(aes(x = reorder(model, .estimate), y = .estimate, fill = model)) +
+  geom_col(col = 'black', width = 0.7) +
+  facet_wrap(facets = ~ .metric, scales = "free_x") +
+  geom_text(aes(label = sprintf("%.3f", .estimate)), 
+            hjust = -0.2, 
+            size = 3.5,
+            show.legend = FALSE) +
+  coord_flip() +
+  theme_classic() +
+  labs(x = "Model", y = "Metric Value", 
+       title = "Model Performance Comparison",
+       subtitle = "Higher values indicate better performance") +
+  theme(legend.position = "none",
+        plot.title = element_text(hjust = 0.5),
+        plot.subtitle = element_text(hjust = 0.5))
+```
+
+Q10. Take the best 03 models and tune the values of all their hyperparameters using a different Grid method for each model.
+```{r}
+library(finetune)
+set.seed(2026)
+cv_folds <- vfold_cv(train, v = 5) 
+
+rf_model <- rand_forest(
+  trees = tune(),
+  min_n = tune(),
+  mtry = tune()
+) %>%
+  set_engine("ranger", importance = "impurity") %>%
+  set_mode("classification")
+
+rf_workflow <- workflow() %>%
+  add_model(rf_model) %>%
+  add_recipe(boost_recipe)  
+
+# Create grid for Random Search
+rf_grid_random <- grid_random(
+  trees(range = c(100, 2000)),
+  min_n(range = c(2, 40)),
+  mtry(range = c(1, ncol(train) - 1)),
+  size = 30
+)
+
+rf_tuned <- tune_grid(
+  rf_workflow,
+  resamples = cv_folds,
+  grid = rf_grid_random,
+  metrics = metric_set(roc_auc),
+  control = control_grid(verbose = TRUE, save_pred = TRUE)
+)
+```
+
+```{r}
+lgbm_model <- boost_tree(
+  trees = tune(),
+  tree_depth = tune(),
+  learn_rate = tune(),
+  min_n = tune()
+) %>%
+  set_engine("lightgbm") %>%
+  set_mode("classification")
+
+lgbm_workflow <- workflow() %>%
+  add_model(lgbm_model) %>%
+  add_recipe(boost_recipe)
+
+# Grid Search for LightGBM
+lgbm_grid_regular <- grid_regular(
+  trees(range = c(100, 1000)),
+  tree_depth(range = c(3, 15)),
+  learn_rate(range = c(0.001, 0.1)),
+  min_n(range = c(20, 40)),
+  levels = 4
+)
+
+lgbm_tuned <- tune_grid(
+  lgbm_workflow,
+  resamples = cv_folds,
+  grid = lgbm_grid_regular,
+  metrics = metric_set(roc_auc),
+  control = control_grid(verbose = TRUE)
+)
+```
+
+
+```{r}
+xgb_recipe <- recipe(Target ~ ., data = train) %>%
+  step_mutate(
+    attitude_stable_business_environment = case_when(
+      attitude_stable_business_environment %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_stable_business_environment %in% c("Yes", "No", "Don't know") ~ attitude_stable_business_environment,
+      TRUE ~ NA_character_
+    ),
+    
+    compliance_income_tax = case_when(
+      compliance_income_tax %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      compliance_income_tax %in% c("Yes", "No", "Don't know") ~ compliance_income_tax,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_doesnt_cover_losses = case_when(
+      perception_insurance_doesnt_cover_losses %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_doesnt_cover_losses %in% c("Yes", "No", "Don't know") ~ perception_insurance_doesnt_cover_losses,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_cannot_afford_insurance = case_when(
+      perception_cannot_afford_insurance %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_cannot_afford_insurance %in% c("Yes", "No", "Don't know") ~ perception_cannot_afford_insurance,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_companies_dont_insure_businesses_like_yours = case_when(
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_companies_dont_insure_businesses_like_yours %in% c("Yes", "No", "Don't know") ~ perception_insurance_companies_dont_insure_businesses_like_yours,
+      TRUE ~ NA_character_
+    ),
+    
+    perception_insurance_important = case_when(
+      perception_insurance_important %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      perception_insurance_important %in% c("Yes", "No", "Don't know") ~ perception_insurance_important,
+      TRUE ~ NA_character_
+    ),
+    
+    covid_essential_service = case_when(
+      covid_essential_service %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      covid_essential_service %in% c("Yes", "No", "Don't know") ~ covid_essential_service,
+      TRUE ~ NA_character_
+    ),
+    
+    attitude_more_successful_next_year = case_when(
+      attitude_more_successful_next_year %in% c("Do not know / N/A", "Don?t know / doesn?t apply") ~ "Don't know",
+      attitude_more_successful_next_year %in% c("Yes", "No", "Don't know") ~ attitude_more_successful_next_year,
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    has_debit_card = case_when(
+      has_debit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_debit_card,
+      has_debit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_internet_banking = case_when(
+      has_internet_banking %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_internet_banking,
+      has_internet_banking %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_credit_card = case_when(
+      has_credit_card %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_credit_card,
+      has_credit_card %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_loan_account = case_when(
+      has_loan_account %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_loan_account,
+      has_loan_account %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    has_mobile_money = case_when(
+      has_mobile_money %in% c("Have now", "Used to have but don't have now", "Never had") ~ has_mobile_money,
+      has_mobile_money %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_informal_lender = case_when(
+      uses_informal_lender %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_informal_lender,
+      uses_informal_lender %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    uses_friends_family_savings = case_when(
+      uses_friends_family_savings %in% c("Have now", "Used to have but don't have now", "Never had") ~ uses_friends_family_savings,
+      uses_friends_family_savings %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    medical_insurance = case_when(
+      medical_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ medical_insurance,
+      medical_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    ),
+    
+    funeral_insurance = case_when(
+      funeral_insurance %in% c("Have now", "Used to have but don't have now", "Never had") ~ funeral_insurance,
+      funeral_insurance %in% c("Don't know", "Don't know (Do not show)") ~ "Don't know",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    keeps_financial_records = case_when(
+      keeps_financial_records == "Yes, sometimes" ~ "Sometimes",
+      keeps_financial_records == "Yes" ~ "Always",
+      keeps_financial_records == "No" ~ "Never",
+      keeps_financial_records == "Yes, always" ~ "Always",   
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    offers_credit_to_customers = case_when(
+      offers_credit_to_customers == "Yes, sometimes" ~ "Sometimes",
+      offers_credit_to_customers == "Yes" ~ "Always",
+      offers_credit_to_customers == "No" ~ "Never",
+      TRUE ~ NA_character_
+    )
+  ) %>%
+  
+  step_mutate(
+    financial_cushion_ratio = case_when(
+      business_expenses > 0 ~ personal_income / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    business_efficiency = case_when(
+      business_expenses > 0 & business_turnover > 0 ~ 
+        (business_turnover - business_expenses) / business_expenses,
+      TRUE ~ NA_real_
+    ),
+    
+    total_experience_months = (business_age_years * 12) + business_age_months
+  ) %>%
+  
+  step_mutate(
+    Resilient = as.numeric(attitude_stable_business_environment == "Yes") +
+      as.numeric(attitude_more_successful_next_year == "Yes") +
+      as.numeric(perception_insurance_important == "Yes") +
+      as.numeric(keeps_financial_records %in% c("Always", "Sometimes")) -
+      as.numeric(attitude_worried_shutdown == "Yes") -
+      as.numeric(current_problem_cash_flow == "Yes") -
+      as.numeric(perception_cannot_afford_insurance == "Yes") -
+      as.numeric(problem_sourcing_money == "Yes"),
+    
+    Financement_type = case_when(
+      has_loan_account == "Have now" & uses_informal_lender == "Have now" ~ "Mix Formal-Informal",
+      has_loan_account == "Have now" ~ "Formal Only",
+      uses_informal_lender == "Have now" ~ "Informal Only",
+      uses_friends_family_savings == "Have now" ~ "Family/Friends",
+      TRUE ~ "No extern financement"
+    ),
+    
+    risk_exposure = as.numeric(future_risk_theft_stock == "Yes") +
+      as.numeric(current_problem_cash_flow == "Yes") +
+      as.numeric(problem_sourcing_money == "Yes") +
+      as.numeric(attitude_worried_shutdown == "Yes")
+  ) %>%
+  
+  step_rm(
+    personal_income,
+    business_expenses,
+    business_turnover,
+    business_age_years,
+    business_age_months,
+    attitude_stable_business_environment,
+    attitude_more_successful_next_year,
+    perception_insurance_important,
+    keeps_financial_records,
+    attitude_worried_shutdown,
+    current_problem_cash_flow,
+    perception_cannot_afford_insurance,
+    problem_sourcing_money,
+    has_loan_account,
+    uses_informal_lender,
+    uses_friends_family_savings,
+    future_risk_theft_stock) %>%
+  
+  update_role(ID, new_role = "ID") %>%
+  
+  step_string2factor(all_nominal(), -all_outcomes()) %>%
+  
+  step_impute_median(all_numeric_predictors()) %>%
+  step_impute_mode(all_nominal_predictors()) %>%
+  
+  step_dummy(all_nominal_predictors(), one_hot = FALSE) %>%
+  
+  step_zv(all_predictors()) 
+
+# XGBoost - Bayesian Optimization
+xgboost_model <- boost_tree(
+  trees = tune(),
+  tree_depth = tune(),
+  learn_rate = tune(),
+  loss_reduction = tune(),
+  min_n = tune()
+) %>%
+  set_engine("xgboost", 
+             num_class = length(unique(train$Target)),
+             nthread = 1,  
+             verbose = 0) %>%
+  set_mode("classification")
+
+xgb_workflow <- workflow() %>%
+  add_model(xgboost_model) %>%
+  add_recipe(xgb_recipe)
+
+xgb_params <- parameters(
+  trees(range = c(100, 2000)),
+  tree_depth(range = c(3, 15)),
+  learn_rate(range = c(-3, -0.5), trans = log10_trans()),
+  loss_reduction(range = c(-10, 1.5), trans = log10_trans()),
+  min_n(range = c(20, 40))
+)
+
+xgb_tuned <- tune_bayes(
+  xgb_workflow,
+  resamples = cv_folds,
+  param_info = xgb_params,
+  initial = 5,
+  iter = 10,
+  metrics = metric_set(roc_auc),
+  control = control_bayes(verbose = TRUE, no_improve = 5)
+)
+```
+
+Q11. Is there any change in the ranking after the tuning.
+```{r}
+results_comparison <- bind_rows(
+  show_best(rf_tuned, n = 1) %>% mutate(Model = "Random Forest", Method = "Random Search"),
+  show_best(lgbm_tuned, n = 1) %>% mutate(Model = "LightGBM", Method = "Grid Search"),
+  show_best(xgb_tuned, n = 1) %>% mutate(Model = "XGBoost", Method = "Bayesian")
+) %>%
+  select(Model, Method, roc_auc = mean, .config) %>%
+  arrange(desc(roc_auc))
+
+print("Model Ranking After Tuning:")
+print(results_comparison)
+```
+#Yes, there is some changes in models ranking: RF remains the first, XGB became second past LightGBM. 
+
+Q12. Take the best model from question 11 and use all iterative tuning methods.
+```{r}
+rf_full_params <- parameters(
+  trees(range = c(100, 2000)),
+  min_n(range = c(1, 40)),
+  mtry(range = c(2, 20))  
+)
+
+rf_iterative_model <- rand_forest(
+  trees = tune(),
+  min_n = tune(),
+  mtry = tune()
+) %>%
+  set_engine("ranger", importance = "impurity") %>%
+  set_mode("classification")
+
+rf_iterative_wf <- workflow() %>%
+  add_recipe(boost_recipe) %>%
+  add_model(rf_iterative_model)
+
+# 1. Latin Hypercube Sampling
+iter_grid <- grid_latin_hypercube(
+  rf_full_params,
+  size = 50
+)
+
+iter_refine <- tune_grid(
+  rf_iterative_wf,
+  resamples = cv_folds,
+  grid = iter_grid,
+  metrics = metric_set(roc_auc),
+  control = control_grid(verbose = TRUE, allow_par = TRUE, save_pred = TRUE)
+)
+```
+
+```{r}
+# 2. Simulated Annealing
+sa_tune <- tune_sim_anneal(
+  rf_iterative_wf,
+  resamples = cv_folds,
+  param_info = rf_full_params,
+  iter = 30,  
+  initial = 15,  
+  metrics = metric_set(roc_auc),
+  control = control_sim_anneal(verbose = TRUE, no_improve = 5)
+)
+```
+
+```{r}
+# Advanced Bayesian 
+adv_bayes <- tune_bayes(
+  rf_iterative_wf,
+  resamples = cv_folds,
+  param_info = rf_full_params,
+  initial = iter_refine,  
+  iter = 20,
+  metrics = metric_set(roc_auc),
+  objective = exp_improve(),  
+  control = control_bayes(
+    verbose = TRUE,
+    no_improve = 8,
+    uncertain = 3,
+    seed = 2026,
+    save_workflow = TRUE
+  )
+)
+```
+
+
+```{r}
+iterative_results <- bind_rows(
+  show_best(iter_refine, n = 1) %>% mutate(Method = "Latin Hypercube"),
+  show_best(sa_tune, n = 1) %>% mutate(Method = "Simulated Annealing"),
+  show_best(adv_bayes, n = 1) %>% mutate(Method = "Advanced Bayesian")
+) %>%
+  select(Method, roc_auc = mean, .config) %>%
+  arrange(desc(roc_auc))
+
+print("Iterative Tuning Methods Comparison:")
+print(iterative_results)
+
+best_iterative_method <- iterative_results$Method[1]
+cat("\nBest iterative method:", best_iterative_method, "\n")
+
+if(best_iterative_method == "Latin Hypercube") {
+  best_iterative_result <- iter_refine
+} else if(best_iterative_method == "Simulated Annealing") {
+  best_iterative_result <- sa_tune
+} else {
+  best_iterative_result <- adv_bayes
+}
+
+best_iterative_params <- select_best(best_iterative_result, metric = "roc_auc")
+print("Best parameters from iterative tuning:")
+print(best_iterative_params)
+
+
+cat("Original Random Forest Tuning (Random Search):", 
+    results_comparison %>% filter(Model == "Random Forest") %>% pull(roc_auc), "\n")
+cat("Best Iterative Method (", best_iterative_method, "): ", 
+    iterative_results$roc_auc[1], "\n", sep = "")
+
+```
+
+Q13. Precise the metrics of the best model on testing set.
+```{r}
+final_iterative_wf <- rf_iterative_wf %>%
+  finalize_workflow(best_iterative_params)
+
+final_iterative_fit <- fit(final_iterative_wf, data = train)
+
+test_predictions <- predict(final_iterative_fit, new_data = test, type = "prob")
+test_predictions_class <- predict(final_iterative_fit, new_data = test, type = "class")
+
+final_test_results <- test %>%
+  select(Target, ID) %>%
+  bind_cols(test_predictions) %>%
+  bind_cols(test_predictions_class)
+
+overall_metrics <- final_test_results %>%
+  summarise(
+    accuracy = accuracy_vec(truth = Target, estimate = .pred_class),
+    kap = kap_vec(truth = Target, estimate = .pred_class),
+    mn_log_loss = mn_log_loss_vec(truth = Target, 
+                                  estimate = as.matrix(select(., .pred_High, .pred_Medium, .pred_Low))),
+    .groups = 'drop'
+  ) %>%
+  mutate(across(everything(), ~ round(.x, 4)))
+```
+
+
+```{r}
+prob_long <- final_test_results %>%
+  select(Target, .pred_High, .pred_Medium, .pred_Low) %>%
+  pivot_longer(cols = c(.pred_High, .pred_Medium, .pred_Low),
+               names_to = ".pred_class_prob",
+               values_to = ".pred_prob") %>%
+  mutate(.pred_class_prob = gsub(".pred_", "", .pred_class_prob))
+
+auc_results <- data.frame(
+  .pred_class_prob = c("High", "Medium", "Low"),
+  roc_auc = c(
+    roc_auc_vec(
+      truth = factor(final_test_results$Target == "High", levels = c(FALSE, TRUE)),
+      estimate = final_test_results$.pred_High,
+      event_level = "second"
+    ),
+    roc_auc_vec(
+      truth = factor(final_test_results$Target == "Medium", levels = c(FALSE, TRUE)),
+      estimate = final_test_results$.pred_Medium,
+      event_level = "second"
+    ),
+    roc_auc_vec(
+      truth = factor(final_test_results$Target == "Low", levels = c(FALSE, TRUE)),
+      estimate = final_test_results$.pred_Low,
+      event_level = "second"
+    )
+  )
+) %>%
+  mutate(roc_auc = round(roc_auc, 4))
+```
+
+
+```{r}
+class_metrics <- final_test_results %>%
+  summarise(
+    precision = precision_vec(truth = Target, estimate = .pred_class, estimator = "macro"),
+    recall = recall_vec(truth = Target, estimate = .pred_class, estimator = "macro"),
+    f_meas = f_meas_vec(truth = Target, estimate = .pred_class, estimator = "macro"),
+    .groups = 'drop'
+  ) %>%
+  mutate(across(everything(), round, 4))
+```
+
+
+```{r}
+micro_metrics <- final_test_results %>%
+  summarise(
+    precision_micro = precision_vec(truth = Target, estimate = .pred_class, estimator = "micro"),
+    recall_micro = recall_vec(truth = Target, estimate = .pred_class, estimator = "micro"),
+    f1_micro = f_meas_vec(truth = Target, estimate = .pred_class, estimator = "micro"),
+    .groups = 'drop'
+  ) %>%
+  mutate(across(everything(), round, 4))
+```
+
+```{r}
+results <- list(
+  model = "Random Forest with Simulated Annealing Tuning",
+  best_parameters = best_iterative_params,
+  test_predictions = final_test_results,
+  
+  overall_metrics = overall_metrics,
+  class_metrics_macro = class_metrics,
+  micro_metrics = micro_metrics
+)
+
+mean_auc_value <- mean(results$auc_results$roc_auc, na.rm = TRUE)
+
+cat("\n FINAL MODEL PERFORMANCE ON TEST SET \n\n")
+
+cat("OVERALL METRICS:\n")
+cat(sprintf("Accuracy: %.4f\n", results$overall_metrics$accuracy))
+cat(sprintf("Cohen's Kappa: %.4f\n", results$overall_metrics$kap))
+cat(sprintf("Multi-class Log Loss: %.4f\n", results$overall_metrics$mn_log_loss))
+cat("\n")
+
+cat("ONE-VS-ALL AUC SCORES:\n")
+print(results$auc_results)
+cat(sprintf("\nMean AUC: %.4f\n", mean_auc_value))
+cat("\n")
+
+cat("MACRO AVERAGED METRICS:\n")
+cat(sprintf("Precision: %.4f\n", results$class_metrics_macro$precision))
+cat(sprintf("Recall: %.4f\n", results$class_metrics_macro$recall))
+cat(sprintf("F1-Score: %.4f\n", results$class_metrics_macro$f_meas))
+cat("\n")
+
+cat("MICRO AVERAGED METRICS:\n")
+cat(sprintf("Precision: %.4f\n", results$micro_metrics$precision_micro))
+cat(sprintf("Recall: %.4f\n", results$micro_metrics$recall_micro))
+cat(sprintf("F1-Score: %.4f\n", results$micro_metrics$f1_micro))
+cat("\n")
+
+results
+```
+```{r}
+library(vip)
+
+final_rf_model <- extract_fit_engine(final_iterative_fit)
+
+feature_importance <- final_iterative_fit %>%
+  extract_fit_parsnip() %>%
+  vip::vi(
+    method = "model",
+    train = train_processed %>% select(-Target, -ID),
+    target = train_processed$Target
+  ) 
+feature_plot <- feature_importance %>%
+  slice_max(Importance, n = 15) %>%
+  mutate(
+    Variable = gsub("_", " ", Variable),
+    Variable = str_to_title(Variable),
+    Variable = factor(Variable, levels = Variable[order(Importance)])
+  ) %>%
+  ggplot(aes(x = Importance, y = reorder(Variable, Importance), fill = Importance)) +
+  geom_col(width = 0.7) +
+  geom_text(aes(label = sprintf("%.3f", Importance)), 
+            hjust = -0.1, size = 3.5, color = "black") +
+  scale_fill_gradient(low = "steelblue", high = "darkred") +
+  labs(
+    title = "Top 15 Most Important Features for Business Vitality Prediction",
+    subtitle = "Random Forest with Simulated Annealing Tuning",
+    x = "Importance (Gini Index)",
+    y = "Feature",
+    caption = "Higher values indicate stronger predictive power"
+  ) +
+  theme_classic() +
+  theme(
+    plot.title = element_text(size = 16, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 12, hjust = 0.5, margin = margin(b = 10)),
+    axis.title = element_text(size = 12, face = "bold"),
+    axis.text = element_text(size = 10),
+    legend.position = "none",
+    panel.grid.major.x = element_line(color = "gray90"),
+    panel.grid.minor.x = element_blank(),
+    plot.margin = margin(20, 60, 20, 20)
+  ) +
+  expand_limits(x = max(feature_importance$Importance) * 1.15)
+
+print(feature_plot)
+```
+
+Q14: Study the metrics of each category and plot the ROC curve
+```{r}
+class_names <- unique(final_test_results$Target)
+prob_columns <- colnames(final_test_results)[grepl("^\\.pred_[A-Z]", colnames(final_test_results))]
+per_class_metrics <- purrr::map_dfr(class_names, function(class_name) {
+  
+  tp <- sum(final_test_results$Target == class_name & final_test_results$.pred_class == class_name)
+  tn <- sum(final_test_results$Target != class_name & final_test_results$.pred_class != class_name)
+  fp <- sum(final_test_results$Target != class_name & final_test_results$.pred_class == class_name)
+  fn <- sum(final_test_results$Target == class_name & final_test_results$.pred_class != class_name)
+  
+  precision <- ifelse((tp + fp) > 0, tp / (tp + fp), 0)
+  recall <- ifelse((tp + fn) > 0, tp / (tp + fn), 0)
+  specificity <- ifelse((tn + fp) > 0, tn / (tn + fp), 0)
+  accuracy <- (tp + tn) / (tp + tn + fp + fn)
+  f1 <- ifelse((precision + recall) > 0, 2 * precision * recall / (precision + recall), 0)
+  
+  roc_auc_val <- final_test_results %>%
+    mutate(
+      truth_binary = ifelse(Target == class_name, class_name, "other"),
+      truth_binary = factor(truth_binary, levels = c(class_name, "other"))
+    ) %>%
+    roc_auc(truth = truth_binary, 
+            !!sym(paste0(".pred_", class_name)),
+            event_level = "first") %>%
+    pull(.estimate)
+  
+  data.frame(
+    Category = class_name,
+    Support = tp + fn,
+    Precision = round(precision, 4),
+    Recall = round(recall, 4),
+    Specificity = round(specificity, 4),
+    Accuracy = round(accuracy, 4),
+    F1_Score = round(f1, 4),
+    ROC_AUC = round(roc_auc_val, 4),
+    TP = tp,
+    FP = fp,
+    FN = fn,
+    TN = tn
+  )
+})
+
+cat("Per-Class Metrics:\n")
+print(per_class_metrics)
+
+class_distribution <- final_test_results %>%
+  group_by(Target) %>%
+  summarise(
+    Count = n(),
+    Correct = sum(Target == .pred_class),
+    Accuracy = round(Correct / Count, 4),
+    .groups = "drop"
+  ) %>%
+  rename(Category = Target)
+
+cat("\nClass Distribution:\n")
+print(class_distribution)
+
+roc_curves <- final_test_results %>%
+  roc_curve(
+    truth = Target,
+    !!!syms(prob_columns)
+  )
+
+roc_auc_multiclass <- final_test_results %>%
+  roc_auc(
+    truth = Target,
+    !!!syms(prob_columns)
+  )
+
+cat("\nMulticlass ROC AUC:", round(roc_auc_multiclass$.estimate, 4), "\n")
+
+roc_plot <- ggplot(roc_curves, aes(x = 1 - specificity, y = sensitivity, color = .level)) +
+  geom_path(linewidth = 1) +
+  geom_abline(linetype = "dashed", color = "black") +
+  labs(
+    title = "ROC Curves by Financial Health Category",
+    subtitle = paste("Macro-average AUC =", round(roc_auc_multiclass$.estimate, 3)),
+    x = "1 - Specificity (False Positive Rate)",
+    y = "Sensitivity (True Positive Rate)",
+    color = "Category"
+  ) +
+  theme_classic()
+
+print(roc_plot)
+```
+
